@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>UA/UC Tracker</title>
+<meta name="claude:search" content="Unsafe act and unsafe condition tracker for factory safety. Log observations, close actions, and view a yearly dashboard by plant, category, risk level and month, with pending actions and repeat hotspots.">
+<style>
+:root{--bg:#f3f5f6;--card:#fff;--ink:#14232d;--mute:#5a6b76;--line:#d5dde2;--head:#12384f;--ua:#d98a00;--uc:#1f6f9f;--bad:#b3261e;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f171d;--card:#17232c;--ink:#e5edf2;--mute:#9db0bc;--line:#2c3d49;--head:#0a2536;--ua:#f0a92b;--uc:#58a9d8;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f171d;--card:#17232c;--ink:#e5edf2;--mute:#9db0bc;--line:#2c3d49;--head:#0a2536;--ua:#f0a92b;--uc:#58a9d8;--bad:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+header{background:var(--head);color:#fff;padding:16px;border-bottom:6px solid #f2b300}
+h1{margin:0;font-size:20px}h2{font-size:15px;margin:0 0 8px}header p{margin:2px 0 0}
+main{max-width:1100px;margin:auto;padding:12px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:4px;padding:6px 10px}
+button{cursor:pointer}button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.k{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-bottom:12px}
+.k div{background:var(--card);padding:10px}.k b{display:block;font-size:26px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:12px}
+section{background:var(--card);border:1px solid var(--line);padding:12px;overflow-x:auto}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.bar{display:flex;height:8px;min-width:70px;margin-top:6px}.bar i{background:var(--ua)}.bar i+i{background:var(--uc)}
+.bad{color:var(--bad);font-weight:700}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}label{display:grid;gap:3px;color:var(--mute)}.w{grid-column:1/-1}
+</style></head><body>
+<header><h1>Unsafe Act and Unsafe Condition Tracker</h1><p>Seoyon E-Hwa Summit Automotive India Pvt Ltd</p></header>
+<main><nav id="nav"></nav><div id="view"></div></main>
+<script>
+const PL=['Plant 1','Plant 2','Plant 3','Plant 5'],TY=['Unsafe Act','Unsafe Condition'],CA=['PPE Violation','Housekeeping','Electrical','Fire Safety','Machine Guarding','Material Handling','Forklift / Vehicle','Work at Height','Chemical','Ergonomics','Work Permit','Others'],RL=['High','Medium','Low'],DAYS={High:1,Medium:7,Low:15},MO='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+const seed=[
+{date:'2026-12-10',plant:'Plant 2',shift:'A',area:'APS 1 – Gang Way',type:TY[0],cat:CA[0],obs:'Contract worker was observed wearing safety shoes improperly while working in the trolley movement area',person:'Contractor',agency:'Vimal',sev:2,lik:5,action:'Contractor supervisor to ensure PPE compliance before entering the Shopfloor. Conduct regular PPE compliance inspections in trolley movement areas.',resp:'HR',closed:''},
+{date:'2026-12-10',plant:'Plant 2',shift:'A',area:'Store – Incoming Part Unloading Area',type:TY[1],cat:'Others',obs:'During a power failure, it was observed that no emergency lighting facility was available in the Incoming Part Unloading Area resulting in inadequate visibility',person:'Employee',agency:'',sev:1,lik:5,action:'Install suitable emergency lights with battery backup in the Incoming Part Unloading Area. Ensure adequate illumination during power failures & emergency situations.',resp:'Technical',closed:''},
+{date:'2026-12-10',plant:'Plant 2',shift:'B',area:'APS #1 - Diesel Storage area',type:TY[1],cat:'Others',obs:'A Diesel tanker truck (Reg. No: TN 12 AL 8384, ) struck and broke the roadside Kerb wall while turning/reversing near the open stormwater drain. Dislodged concrete Kerb blocks fell directly into the adjacent stormwater drain, obstructing water flow.',person:'Contractor',agency:'Diesel Supplier',sev:1,lik:5,action:'Responsible person Should be Present at the Location For Diesel Unloading. Repair Should be done by the Vendor At His Cost',resp:'Paint Shop Technical',closed:''}];
+const KEY='uauc';let log=seed;try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))log=s}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(log))}catch(e){}};
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),today=iso(new Date());
+const risk=r=>{const s=r.sev*r.lik;return s>=15?'High':s>=6?'Medium':'Low'};
+const due=r=>{const d=new Date(r.date+'T12:00');d.setDate(d.getDate()+DAYS[risk(r)]);return iso(d)};
+const late=r=>!r.closed&&due(r)<today;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let tab='Dashboard',year=+today.slice(0,4);
+const table=(h,rows)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table>`;
+function group(title,names,key,data){const rows=names.map(n=>{const x=data.filter(r=>key(r)===n),a=x.filter(r=>r.type===TY[0]).length,c=x.length-a,o=x.filter(r=>!r.closed).length;return[n,a,c,o,x.length-o,x.length]});const m=Math.max(1,...rows.map(r=>r[5]));
+return `<section><h2>${title}</h2>${table(['','Act','Condition','Open','Closed','Share'],rows.map(r=>[r[0],r[1],r[2],r[3],r[4],`<div class="bar" aria-hidden="true"><i style="width:${r[1]/m*100}%"></i><i style="width:${r[2]/m*100}%"></i></div>`]))}</section>`}
+const opts=a=>a.map(x=>`<option>${x}</option>`).join('');
+const field=(l,h,w)=>`<label class="${w?'w':''}">${l}${h}</label>`;
+const views={
+Dashboard(){const years=[...new Set([year,+today.slice(0,4),...log.map(r=>+r.date.slice(0,4))])].sort(),d=log.filter(r=>+r.date.slice(0,4)===year),cl=d.filter(r=>r.closed).length;
+const k=[['Total',d.length],['Unsafe acts',d.filter(r=>r.type===TY[0]).length],['Unsafe conditions',d.filter(r=>r.type===TY[1]).length],['Open',d.length-cl],['Closed',cl],['Closure',(d.length?Math.round(cl/d.length*100):0)+'%'],['Overdue',d.filter(late).length]];
+return `<p><label style="display:inline">Year <select id="yr">${years.map(y=>`<option ${y===year?'selected':''}>${y}</option>`).join('')}</select></label></p><div class="k">${k.map(x=>`<div>${x[0]}<b>${x[1]}</b></div>`).join('')}</div><div class="g">${group('By plant',PL,r=>r.plant,d)}${group('By category',CA,r=>r.cat,d)}${group('By risk level',RL,risk,d)}${group('By month',MO,r=>MO[+r.date.slice(5,7)-1],d)}</div>`},
+'Observation log'(){return `<section>${log.length?table(['Date','Plant and area','Type and category','Observation and action','Risk','Owner','Target','Status'],log.map((r,i)=>[r.date,`${r.plant}, shift ${r.shift}<br>${esc(r.area)}`,`${r.type}<br>${r.cat}`,`<div style="min-width:240px">${esc(r.obs)}<br><small>Action: ${esc(r.action)}</small></div>`,risk(r),esc(r.resp),due(r),r.closed?'Closed '+r.closed:`<span class="${late(r)?'bad':''}">${late(r)?'Overdue':'Open'}</span><br><button data-close="${i}">Close</button>`])):'No observations yet. Use “Add observation”.'}</section>`},
+'Pending actions'(){const p=log.filter(r=>!r.closed).sort((a,b)=>due(a).localeCompare(due(b)));return `<section>${p.length?table(['Target','Plant','Area','Observation','Risk','Owner'],p.map(r=>[`<span class="${late(r)?'bad':''}">${due(r)}</span>`,r.plant,esc(r.area),esc(r.obs),risk(r),esc(r.resp)])):'No pending actions.'}</section>`},
+'Repeat hotspots'(){const m={};log.forEach(r=>{const k=JSON.stringify([r.plant,r.area.trim(),r.cat]);m[k]=(m[k]||0)+1});const h=Object.entries(m).filter(x=>x[1]>1).map(([k,n])=>[...JSON.parse(k).map(esc),n]);return `<section>${h.length?table(['Plant','Area','Category','Occurrences'],h):'No repeats yet. A hotspot appears when the same plant, area and category is logged twice.'}</section>`},
+'Add observation'(){const n='<input type="number" min="1" max="5" required name=';return `<section><form id="f">${field('Date',`<input type="date" name="date" value="${today}" required>`)}${field('Plant',`<select name="plant">${opts(PL)}</select>`)}${field('Shift',`<select name="shift">${opts(['A','B','C','General'])}</select>`)}${field('Area / line','<input name="area" required>')}${field('Type',`<select name="type">${opts(TY)}</select>`)}${field('Category',`<select name="cat">${opts(CA)}</select>`)}${field('Person category',`<select name="person">${opts(['Employee','Contractor','Trainee','Visitor'])}</select>`)}${field('Contractor agency','<input name="agency">')}${field('Severity (1–5)',n+'"sev">')}${field('Likelihood (1–5)',n+'"lik">')}${field('Responsible person','<input name="resp" required>')}${field('Observation','<textarea name="obs" required></textarea>',1)}${field('Corrective action','<textarea name="action" required></textarea>',1)}<button class="w">Save observation</button></form></section>`}};
+function draw(){nav.innerHTML=Object.keys(views).map(t=>`<button aria-pressed="${t===tab}">${t}</button>`).join('');view.innerHTML=views[tab]()}
+const nav=document.getElementById('nav'),view=document.getElementById('view');
+nav.onclick=e=>{if(e.target.tagName==='BUTTON'){tab=e.target.textContent;draw()}};
+view.onclick=e=>{const i=e.target.dataset.close;if(i!==undefined){log[i].closed=today<log[i].date?log[i].date:today;save();draw()}};
+view.onchange=e=>{if(e.target.id==='yr'){year=+e.target.value;draw()}};
+view.onsubmit=e=>{e.preventDefault();const r=Object.fromEntries(new FormData(e.target));r.sev=+r.sev;r.lik=+r.lik;r.closed='';if(r.person!=='Contractor')r.agency='';log.push(r);save();year=+r.date.slice(0,4);tab='Observation log';draw()};
+draw();
+</script></body></html>
